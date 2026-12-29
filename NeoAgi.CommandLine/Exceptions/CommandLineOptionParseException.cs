@@ -6,7 +6,7 @@ using System.Collections.Generic;
 namespace NeoAgi.CommandLine.Exceptions
 {
     /// <summary>
-    /// Raised when an option is marked required yet not satisified with the aruments provided
+    /// Raised when the supplied arguments do not satisfy the option constraints.
     /// </summary>
     public class CommandLineOptionParseException : ApplicationException
     {

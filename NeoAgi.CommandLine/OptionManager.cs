@@ -102,22 +102,8 @@ namespace NeoAgi.CommandLine
                 PropertyInfo prop = kvp.Key;
                 OptionAttribute attr = kvp.Value;
 
-                bool propFound = false;
-
-                if (values.ContainsKey($"-{attr.ShortName}"))
-                {
-                    propFound = true;
-                    prop.SetValue(ret, ParseValueFromArgument(prop, attr, values[$"-{attr.ShortName}"]));
-                }
-
-                if (values.ContainsKey($"--{attr.LongName}"))
-                {
-                    propFound = true;
-                    prop.SetValue(ret, ParseValueFromArgument(prop, attr, values[$"--{attr.LongName}"]));
-                }
-
-                if (!propFound && attr.Required)
-                    errors.Add(new OptionAttributeError(attr, OptionAttributeErrorReason.REQUIRED));
+                ApplyOption(attr, values, errors, value =>
+                    prop.SetValue(ret, ParseValueFromArgument(prop, attr, value)));
             }
 
             if (errors.Count > 0)
@@ -143,46 +129,41 @@ namespace NeoAgi.CommandLine
 
             foreach (KeyValuePair<PropertyInfo, OptionAttribute> kvp in propBag)
             {
-                bool propFound = false;
-                PropertyInfo prop = kvp.Key;
-                OptionAttribute attr = kvp.Value;
-                object? oValue = default;
-
-                // Note: This is a condensed version of value look ups found in T Merge<T>() above
-                if (values.ContainsKey($"-{attr.ShortName}"))
-                {
-                    propFound = true;
-                    oValue = values[$"-{attr.ShortName}"];
-                }
-
-                if (values.ContainsKey($"--{attr.LongName}"))
-                {
-                    propFound = true;
-                    oValue = values[$"--{attr.LongName}"];
-                }
-
-                if (propFound)
-                {
-                    string? sValue;
-                    if (oValue == null)
-                    {
-                        sValue = null;
-                    }
-                    else
-                    {
-                        sValue = oValue.ToString();
-                    }
-
-                    retVal.Add(keyPrefix + kvp.Key.Name, sValue);
-                }
-                else if (!propFound && attr.Required)
-                    errors.Add(new OptionAttributeError(attr, OptionAttributeErrorReason.REQUIRED));
+                ApplyOption(kvp.Value, values, errors, value => retVal[keyPrefix + kvp.Key.Name] = value);
             }
 
             if (errors.Count > 0)
                 throw new CommandLineOptionParseException(errors);
 
             return retVal;
+        }
+
+        private static void ApplyOption(OptionAttribute attr, Dictionary<string, string> values,
+            List<OptionAttributeError> errors, Action<string> apply)
+        {
+            bool found = false;
+
+            void ApplyAlias(string key)
+            {
+                if (!values.TryGetValue(key, out var value))
+                    return;
+
+                found = true;
+                int length = value.AsSpan().Length;
+                if (length < attr.MinLength)
+                    errors.Add(new OptionAttributeError(attr, OptionAttributeErrorReason.MIN_LENGTH));
+                else if (length > attr.MaxLength)
+                    errors.Add(new OptionAttributeError(attr, OptionAttributeErrorReason.MAX_LENGTH));
+                else
+                    apply(value);
+            }
+
+            // Preserve the order of assignments when both aliases are supplied.
+            ApplyAlias($"-{attr.ShortName}");
+            ApplyAlias($"--{attr.LongName}");
+
+            if (!found && attr.Required)
+                errors.Add(new OptionAttributeError(attr, OptionAttributeErrorReason.REQUIRED));
         }
 
         /// <summary>
@@ -235,8 +216,13 @@ namespace NeoAgi.CommandLine
                     if (!string.IsNullOrEmpty(error.Option.LongName))
                         optionNames.Add("--" + error.Option.LongName);
 
+                    string names = string.Join(" or ", optionNames);
                     if (error.Reason.HasFlag(OptionAttributeErrorReason.REQUIRED))
-                        output.WriteLine($"\tThe required option '{error.Option.FriendlyName}' was not provided by {string.Join(" or ", optionNames.ToArray())}");
+                        output.WriteLine($"\tThe required option '{error.Option.FriendlyName}' was not provided by {names}");
+                    if (error.Reason.HasFlag(OptionAttributeErrorReason.MIN_LENGTH))
+                        output.WriteLine($"\tThe value for {names} must have a length of at least {error.Option.MinLength}.");
+                    if (error.Reason.HasFlag(OptionAttributeErrorReason.MAX_LENGTH))
+                        output.WriteLine($"\tThe value for {names} must have a length of at most {error.Option.MaxLength}.");
                 }
                 output.WriteLine();
             }
@@ -276,6 +262,11 @@ namespace NeoAgi.CommandLine
                 string desc = (attr.Required)
                     ? attr.Description
                     : $"{attr.Description} (optional)";
+
+                if (attr.MinLength > 0)
+                    desc += $" (min length {attr.MinLength})";
+                if (attr.MaxLength < int.MaxValue)
+                    desc += $" (max length {attr.MaxLength})";
 
                 if (string.IsNullOrWhiteSpace(desc))
                 {
@@ -338,6 +329,9 @@ namespace NeoAgi.CommandLine
             {
                 foreach (OptionAttribute attr in prop.GetCustomAttributes(typeof(OptionAttribute)))
                 {
+                    if (attr.MinLength < 0 || attr.MaxLength < attr.MinLength)
+                        throw new InvalidOperationException($"Invalid length constraints for {type.Name}.{prop.Name}. Expected 0 <= MinLength <= MaxLength.");
+
                     typeCache.Add(prop, attr);
                 }
             }

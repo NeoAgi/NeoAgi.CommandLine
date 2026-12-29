@@ -31,6 +31,25 @@ See [OptionManager.Parse(string[] arr)](OptionManager.cs) for further informatio
 
 [GetOps.cs](GetOps.cs) will raise Exceptions if help is requested (e.g. `--help` is the first argument) or if an Option cannot be parsed according to the constraints provided.  
 
+Option value length
+-------------------
+
+Use `MinLength` and `MaxLength` to constrain the parsed value before type conversion.
+Both bounds are inclusive and use .NET string length. Each bound is optional.
+
+```csharp
+[Option(ShortName = "n", LongName = "name", MinLength = 1, MaxLength = 32)]
+public string Name { get; set; } = "default";
+```
+
+Omitting `--name` keeps the default. Set `Required = true` to require the option.
+An explicit empty value (`--name=` or `--name ""`) fails the minimum length above.
+A bare flag such as `--verbose` still parses as `"true"` (length 4).
+
+Both `GetOpts<T>()` and `FlattenOpts<T>()` report length errors alongside missing
+required options in `CommandLineOptionParseException.OptionsWithErrors`. The reasons
+are `MIN_LENGTH` and `MAX_LENGTH`. Define a nonnegative minimum no greater than the maximum.
+
 Help
 ----
 
