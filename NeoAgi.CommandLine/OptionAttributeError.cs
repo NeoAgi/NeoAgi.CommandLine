@@ -15,7 +15,15 @@ namespace NeoAgi.CommandLine
         /// <summary>
         /// Required Constraint Failed
         /// </summary>
-        REQUIRED = 1
+        REQUIRED = 1,
+        /// <summary>
+        /// The supplied value is shorter than the configured minimum.
+        /// </summary>
+        MIN_LENGTH = 2,
+        /// <summary>
+        /// The supplied value is longer than the configured maximum.
+        /// </summary>
+        MAX_LENGTH = 4
     };
 
     /// <summary>

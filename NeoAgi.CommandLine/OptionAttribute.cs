@@ -28,5 +28,13 @@ namespace NeoAgi.CommandLine
         /// Flag indicating if the option must be present for success.
         /// </summary>
         public bool Required { get; set; } = false;
+        /// <summary>
+        /// Inclusive minimum length of a supplied option value, before type conversion.
+        /// </summary>
+        public int MinLength { get; set; } = 0;
+        /// <summary>
+        /// Inclusive maximum length of a supplied option value, before type conversion.
+        /// </summary>
+        public int MaxLength { get; set; } = int.MaxValue;
     }
 }
