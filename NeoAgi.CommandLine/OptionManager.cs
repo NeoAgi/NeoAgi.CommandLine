@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using NeoAgi.CommandLine.Exceptions;
-using System.Text.RegularExpressions;
 
 namespace NeoAgi.CommandLine
 {
@@ -20,8 +19,6 @@ namespace NeoAgi.CommandLine
         public List<OptionAttributeError> Errors { get; set; } = new List<OptionAttributeError>();
 
         private static Dictionary<Type, Dictionary<PropertyInfo, OptionAttribute>> _reflectCache = new Dictionary<Type, Dictionary<PropertyInfo, OptionAttribute>>();
-
-        private static Regex EqualsMatch = new Regex("[-][-a-zA-Z0-9]{1,32}[=]", RegexOptions.None, new TimeSpan(0, 0, 1));
 
         /// <summary>
         /// Default Constructor
@@ -53,11 +50,10 @@ namespace NeoAgi.CommandLine
                 if (arr[i].StartsWith('-'))
                 {
                     // Process = delimited options  (type 2)
-                    Match match = EqualsMatch.Match(arr[i]);
-                    if (match.Success)
+                    int separator = arr[i].IndexOf('=');
+                    if (separator > 1)
                     {
-                        // At this point match contains the value including the trailing =
-                        tuples.Add(match.Value.Substring(0, match.Value.Length - 1), arr[i].Substring(match.Value.Length));
+                        tuples.Add(arr[i].Substring(0, separator), arr[i].Substring(separator + 1));
                     }
                     // Process a flag if received as the final parameter  (type 3)
                     else if (arr.Length == i + 1)

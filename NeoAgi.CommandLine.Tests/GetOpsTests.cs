@@ -81,6 +81,40 @@ namespace NeoAgi.CommandLine.Tests
             Assert.That(bag.Location.Equals(argsForOptionBagAllRequired[1]), $"Location was not parsed correctly.  Expected '{argsForOptionBagAllRequired[1]}', received '{bag.Location}'.");
         }
 
+        [TestCase("--export-configuration-directory-name")]
+        [TestCase("--output_format")]
+        [TestCase("-custom.key")]
+        public void EqualsSeparatorPreservesTheFullOptionName(string name)
+        {
+            OptionManager manager = new OptionManager();
+            const string value = "first=second";
+
+            var spaced = manager.Parse(new[] { name, value });
+            var joined = manager.Parse(new[] { name + "=" + value });
+
+            Assert.That(joined, Is.EqualTo(spaced));
+        }
+
+        [Test]
+        public void EqualsSeparatorBindsTheDeclaredNameInsteadOfItsSuffix()
+        {
+            string[] args = { "--output_file-v=final" };
+
+            var options = args.GetOpts<OutputOptions>();
+
+            Assert.That(options.Output, Is.EqualTo("final"));
+            Assert.That(options.Version, Is.Null);
+        }
+
+        private class OutputOptions
+        {
+            [Option(LongName = "output_file-v")]
+            public string? Output { get; set; }
+
+            [Option(ShortName = "v")]
+            public string? Version { get; set; }
+        }
+
         [Test(Description = "Test Args Parsing of Valueless/Flags.")]
         public void TestGetOpsValuelessFlags()
         {
